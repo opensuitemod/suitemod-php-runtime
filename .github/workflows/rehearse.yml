@@ -1,0 +1,45 @@
+name: Rehearse ARM64 and keyless signing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runtime-rehearsal
+  cancel-in-progress: false
+
+jobs:
+  rehearse:
+    if: github.repository == 'opensuitemod/suitemod-php-runtime' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require native ARM64
+        run: |
+          [[ "$RUNNER_ARCH" == ARM64 && "$(uname -m)" == aarch64 ]]
+          echo "Native runner $(uname -m)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: ./.github/actions/candidate
+        with:
+          version: snapshot
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Sign the tested web index and verify the GitHub identity
+        run: |
+          registry=$(docker run --detach --publish 127.0.0.1::5000 registry:3@sha256:66d78699d82f4e3d727920a71d4eea2fca96629a9179a92e3e5374c93283fdf5)
+          trap 'docker rm -fv "$registry"' EXIT
+          address=$(docker port "$registry" 5000/tcp)
+          [[ "$address" =~ ^127\.0\.0\.1:[0-9]+$ ]]
+          curl --fail --retry 5 --retry-connrefused "http://$address/v2/"
+          scripts/stage.sh suitemod-candidate "$address/runtime" arm64 "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" digests
+          digest=$(sha256sum digests/web-arm64.json | cut -d' ' -f1)
+          scripts/sign.sh "$address/runtime-web@sha256:$digest"
+          echo "Verified web index sha256:$digest with $GITHUB_WORKFLOW_REF" >> "$GITHUB_STEP_SUMMARY"

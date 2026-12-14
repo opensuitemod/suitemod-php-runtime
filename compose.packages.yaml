@@ -1,0 +1,127 @@
+name: suitemod-package-dev
+
+x-package: &package
+  image: suitemod-php-runtime:development
+  build:
+    context: .
+    target: development
+  user: "${SUITEMOD_UID:-1000}:${SUITEMOD_GID:-1000}"
+
+x-package-environment: &package-environment
+  APP_ENV: testing
+  COMPOSER_HOME: /tmp/composer
+  DB_CONNECTION: sqlite
+  DB_DATABASE: ":memory:"
+  DB_URL: ""
+
+x-postgres: &postgres
+  image: postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+  shm_size: 512mb
+  tmpfs:
+    - /var/lib/postgresql
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d \"$${POSTGRES_DB}\""]
+    interval: 2s
+    timeout: 5s
+    retries: 30
+
+x-postgres-environment: &postgres-environment
+  POSTGRES_USER: postgres
+  POSTGRES_PASSWORD: postgres
+
+x-checkouts:
+  platform: &platform
+    type: bind
+    source: ../suitemod-platform
+    target: /workspace/suitemod-platform
+    bind:
+      create_host_path: false
+  guidance: &guidance
+    type: bind
+    source: ../suitemod-filament-guidance
+    target: /workspace/suitemod-filament-guidance
+    bind:
+      create_host_path: false
+  school-core: &school-core
+    type: bind
+    source: ../suitemod-school-core
+    target: /workspace/suitemod-school-core
+    bind:
+      create_host_path: false
+
+services:
+  platform:
+    <<: *package
+    working_dir: /workspace/suitemod-platform
+    volumes:
+      - *platform
+    environment:
+      <<: *package-environment
+      PLATFORM_TEST_DB_HOST: platform-db
+      PLATFORM_TEST_DB_DATABASE: suitemod_platform_test
+      PLATFORM_TEST_DB_PORT: "5432"
+      PLATFORM_TEST_DB_USERNAME: postgres
+      PLATFORM_TEST_DB_PASSWORD: postgres
+    depends_on:
+      platform-db:
+        condition: service_healthy
+    profiles: [platform]
+
+  platform-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-environment
+      POSTGRES_DB: suitemod_platform_test
+    profiles: [platform]
+
+  filament-guidance:
+    <<: *package
+    working_dir: /workspace/suitemod-filament-guidance
+    volumes:
+      - *guidance
+    environment: *package-environment
+    profiles: [filament-guidance]
+
+  school-core:
+    <<: *package
+    working_dir: /workspace/suitemod-school-core
+    volumes:
+      - *school-core
+      - <<: *platform
+        read_only: true
+    environment:
+      <<: *package-environment
+      SUITEMOD_SCHOOL_CORE_TEST_DB_HOST: school-core-db
+      SUITEMOD_SCHOOL_CORE_TEST_DB_DATABASE: suitemod_school_core_test
+      SUITEMOD_SCHOOL_CORE_TEST_DB_PORT: "5432"
+      SUITEMOD_SCHOOL_CORE_TEST_DB_USERNAME: postgres
+      SUITEMOD_SCHOOL_CORE_TEST_DB_PASSWORD: postgres
+    depends_on:
+      school-core-db:
+        condition: service_healthy
+    profiles: [school-core]
+
+  school-core-db:
+    <<: *postgres
+    environment:
+      <<: *postgres-environment
+      POSTGRES_DB: suitemod_school_core_test
+    profiles: [school-core]
+
+  school-filament:
+    <<: *package
+    working_dir: /workspace/suitemod-school-filament
+    volumes:
+      - type: bind
+        source: ../suitemod-school-filament
+        target: /workspace/suitemod-school-filament
+        bind:
+          create_host_path: false
+      - <<: *platform
+        read_only: true
+      - <<: *guidance
+        read_only: true
+      - <<: *school-core
+        read_only: true
+    environment: *package-environment
+    profiles: [school-filament]
