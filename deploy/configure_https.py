@@ -40,7 +40,7 @@ def contact_email(value):
 
 
 def site_owner(domain, port):
-    return f"# Managed by SuiteMod for {domain} at 127.0.0.1:{port}\n"
+    return f"# Managed by Suitemod for {domain} at 127.0.0.1:{port}\n"
 
 
 def site_config(domain, port, certificate=None):
@@ -130,7 +130,9 @@ def configure(domain, email, port):
         if path.is_symlink() or (path.exists() and not path.is_file()):
             raise RuntimeError(f"The Nginx configuration path is already in use at {path}.")
         original = path.read_text() if path.exists() else None
-        if original is not None and not original.startswith(site_owner(domain, port)):
+        # Existing managed sites use the old capitalization. Still require the exact domain and port.
+        owner = site_owner(domain, port)
+        if original is not None and not original.startswith((owner, owner.replace("Suitemod", "SuiteMod", 1))):
             raise RuntimeError(f"{domain} already has an Nginx configuration at {path}. Check its owner and upstream port.")
 
         if not WEBROOT.exists():

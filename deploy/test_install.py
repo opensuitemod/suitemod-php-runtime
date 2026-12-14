@@ -132,7 +132,7 @@ class HttpsSiteTest(unittest.TestCase):
                     return subprocess.CompletedProcess(command, 0, f"# configuration file {site}:\n", warning)
                 if command[:2] == ["certbot", "certonly"]:
                     certificate = certificates / command[command.index("--cert-name") + 1]
-                    certificate.mkdir(parents=True)
+                    certificate.mkdir(parents=True, exist_ok=True)
                     (certificate / "fullchain.pem").touch()
                     (certificate / "privkey.pem").touch()
                 return subprocess.CompletedProcess(command, 0)
@@ -142,10 +142,19 @@ class HttpsSiteTest(unittest.TestCase):
                 configure_https.configure(domain, "admin@example.org", 8030)
                 [site] = sites.glob("*.conf")
                 original = site.read_text()
+                self.assertTrue(original.startswith(f"# Managed by Suitemod for {domain} at 127.0.0.1:8030\n"))
+                previous = original.replace("Suitemod", "SuiteMod", 1)
+                site.write_text(previous)
+                with self.assertRaisesRegex(RuntimeError, "upstream port"):
+                    configure_https.configure(domain, "admin@example.org", 8031)
+                self.assertEqual(site.read_text(), previous)
                 conflict = True
                 commands.clear()
                 with self.assertRaisesRegex(RuntimeError, "already serves"):
                     configure_https.configure(domain, "admin@example.org", 8030)
                 self.assertIn(["nginx", "-T"], commands)
                 self.assertFalse(any(command[0] == "certbot" for command in commands))
+                self.assertEqual(site.read_text(), previous)
+                conflict = False
+                configure_https.configure(domain, "admin@example.org", 8030)
                 self.assertEqual(site.read_text(), original)
