@@ -118,3 +118,12 @@ and [changelog](CHANGELOG.md).
 
 Original Suitemod code and configuration are [MIT licensed](LICENSE).
 Base images and bundled third-party software retain their own licenses.
+
+Each image includes the Suitemod license and the applicable upstream
+container license under `/usr/local/share/licenses/`. The PHP images also
+include PHP's redistribution notices in the `php/` subdirectory. Composer's
+notices are inside its PHAR archive. Nginx package notices are under
+`/usr/share/licenses/`.
+
+The container scripts come from [Docker Library PHP](https://github.com/docker-library/php/blob/6c58a766fb7ecb61a99803a05f2a41998cef2c29/LICENSE)
+and [NGINX Docker](https://github.com/nginx/docker-nginx/blob/0f97ccfcfb9b2c1947583e741d33ee2535953ffa/LICENSE).

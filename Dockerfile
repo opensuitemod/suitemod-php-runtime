@@ -6,6 +6,7 @@ RUN --mount=type=bind,source=install-extensions.sh,target=/tmp/install-extension
     && docker-php-ext-install -j4 mbstring
 COPY --from=composer /composer /usr/local/bin/composer
 COPY LICENSE /usr/local/share/licenses/suitemod-php-runtime/LICENSE
+COPY licenses/docker-library-php.txt /usr/local/share/licenses/docker-library-php/LICENSE
 LABEL org.opencontainers.image.title="Suitemod PHP development" \
       org.opencontainers.image.source="https://github.com/opensuitemod/suitemod-php-runtime" \
       org.opencontainers.image.licenses="MIT"
@@ -14,7 +15,6 @@ FROM php:8.6.0-fpm-trixie@sha256:df9ead21fc3a43c80587a5461db3b859b0f6e3effe5da33
 RUN --mount=type=bind,source=install-extensions.sh,target=/tmp/install-extensions.sh \
     sh /tmp/install-extensions.sh libonig-dev \
     && docker-php-ext-install -j4 mbstring
-RUN tar -xJOf /usr/src/php.tar.xz "php-$PHP_VERSION/LICENSE" > /tmp/php-license
 
 # Keep the official PHP binaries and their matching Debian ABI, without the toolchain.
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS fpm
@@ -30,10 +30,11 @@ COPY --from=fpm-extensions /usr/local/bin/php /usr/local/bin/docker-php-entrypoi
 COPY --from=fpm-extensions /usr/local/sbin/php-fpm /usr/local/sbin/
 COPY --from=fpm-extensions /usr/local/lib/php/extensions/ /usr/local/lib/php/extensions/
 COPY --from=fpm-extensions /usr/local/etc/ /usr/local/etc/
-COPY --from=fpm-extensions /tmp/php-license /usr/local/share/licenses/php/LICENSE
+COPY --from=fpm-extensions /usr/local/share/licenses/php/ /usr/local/share/licenses/php/
 COPY fpm.conf /usr/local/etc/php-fpm.d/zz-suitemod.conf
 COPY runtime.ini /usr/local/etc/php/conf.d/zz-suitemod-runtime.ini
 COPY LICENSE /usr/local/share/licenses/suitemod-php-runtime/LICENSE
+COPY licenses/docker-library-php.txt /usr/local/share/licenses/docker-library-php/LICENSE
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 LABEL org.opencontainers.image.title="Suitemod PHP-FPM" \
       org.opencontainers.image.source="https://github.com/opensuitemod/suitemod-php-runtime" \
@@ -52,6 +53,7 @@ RUN apk upgrade --no-cache \
     && chown nginx:nginx /var/cache/nginx
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY LICENSE /usr/local/share/licenses/suitemod-php-runtime/LICENSE
+COPY licenses/nginx-docker-nginx.txt /usr/local/share/licenses/nginx-docker-nginx/LICENSE
 LABEL org.opencontainers.image.title="Suitemod Nginx" \
       org.opencontainers.image.source="https://github.com/opensuitemod/suitemod-php-runtime" \
       org.opencontainers.image.licenses="MIT"

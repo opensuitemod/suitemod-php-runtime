@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0
 
+- Include the PHP redistribution notices and upstream container licenses in the images.
 - Pin base images by digest and provide Composer 2.11.4 in the development image.
 - Run PHP-FPM and Nginx as unprivileged users. Keep build tools out of PHP-FPM.
   Existing applications must prepare writable storage and caches before startup.
