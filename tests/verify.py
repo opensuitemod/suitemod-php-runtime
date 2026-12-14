@@ -13,6 +13,12 @@ from http.client import HTTPConnection
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+NOTICES = {
+    "development": ["docker-library-php/LICENSE", "php/README.REDIST.BINS"],
+    "fpm": ["docker-library-php/LICENSE", "php/README.REDIST.BINS", "php/sapi/fpm/LICENSE",
+            "php/ext/hash/hash_sha_ni.c.NOTICE"],
+    "web": ["nginx-docker-nginx/LICENSE"],
+}
 EXTENSIONS = """
 foreach (['bcmath', 'gd', 'intl', 'mbstring', 'pcntl', 'pdo_pgsql', 'zip'] as $name) {
     if (!extension_loaded($name)) {
@@ -124,6 +130,9 @@ def main():
             else:
                 run("docker", "build", "--target", target, "--tag", image, ".")
             images.append(image)
+            run("docker", "run", "--rm", "--entrypoint", "sh", image, "-ec",
+                'cd /usr/local/share/licenses && for file do test -s "$file" || { echo "Missing $file"; exit 1; }; done',
+                "sh", "suitemod-php-runtime/LICENSE", *NOTICES[target])
             if target in ("fpm", "web"):
                 run("docker", "run", "--rm", "--entrypoint", "sh", image, "-ec",
                     'test "$(id -u)" != 0 && ! command -v gcc && ! command -v make')
