@@ -1,5 +1,9 @@
 # Suitemod PHP Runtime
 
+[![CI](https://github.com/opensuitemod/suitemod-php-runtime/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/opensuitemod/suitemod-php-runtime/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/opensuitemod/suitemod-php-runtime)](https://github.com/opensuitemod/suitemod-php-runtime/releases/latest)
+[![License](https://img.shields.io/github/license/opensuitemod/suitemod-php-runtime)](LICENSE)
+
 Build a PHP development container or run a Laravel application behind Nginx.
 This repository provides three Docker targets and a [Compose installer](deploy/README.md)
 for applications that ship their own setup commands.
@@ -15,79 +19,23 @@ mbstring, PCNTL, PostgreSQL PDO and ZIP. See the [Dockerfile](Dockerfile)
 for exact base versions. The [release guide](RELEASING.md) explains version
 support, published image names and how to verify a release by digest.
 
+## Capabilities
+
+- [Verify an image](RELEASING.md#verify-an-image) for Linux AMD64 or ARM64. Check the signature, provenance and software inventory, then pin its digest.
+- [Serve a Laravel application](docs/web.md) with separate Nginx and PHP-FPM services. Run workers and migrations with the same PHP image.
+- [Install an application bundle](deploy/README.md) with Compose. Generate secrets once, reuse them on retry and wait for a healthy application.
+- [Configure multiple installations](deploy/README.md#installation-options) with separate project names and loopback ports.
+- [Set up managed HTTPS](deploy/README.md#managed-https) on supported hosts with Nginx and Certbot, including a renewal test.
+
 ## Try the development image
 
-Use Docker Engine 28 or newer with BuildKit and Linux containers. Run these
-commands from the repository root. No application checkout is required.
-
-```sh
-docker build --target development -t suitemod-php-runtime:development .
-docker run --rm suitemod-php-runtime:development php -v
-docker run --rm suitemod-php-runtime:development composer --version
-```
-
-To run Composer in a PHP project, change into that project's directory and run
-the following command as your own user on Linux.
-
-```sh
-docker run --rm --user "$(id -u):$(id -g)" -e COMPOSER_HOME=/tmp/composer \
-  -v "$PWD:/workspace" -w /workspace suitemod-php-runtime:development composer install
-```
-
-The optional [package development services](compose.packages.yaml) mount
-sibling checkouts for contributors working across Suitemod packages. Only
-use a service if you have the checkouts listed in its volumes. You can build
-and verify all three runtime images without those packages.
+[Run PHP and Composer](docs/index.md) in a container or use
+[package services](compose.packages.yaml) for sibling development checkouts.
 
 ## Run a web application
 
-Build the two bases from the same checkout.
-
-```sh
-docker build --target fpm -t suitemod-php-runtime:fpm .
-docker build --target web -t suitemod-php-runtime:web .
-```
-
-In your application's Dockerfile, extend the bases using a prepared build
-context containing your application, production dependencies and built assets.
-Exclude secrets, local environment files and private data from that context.
-
-```dockerfile
-FROM suitemod-php-runtime:fpm AS app
-COPY . /var/www/html/
-USER root
-RUN mkdir -p storage/app/public bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache
-USER www-data
-
-FROM suitemod-php-runtime:web AS web
-COPY --from=app /var/www/html/public/ /var/www/html/public/
-```
-
-The production containers start as `www-data` (UID 33) and `nginx`.
-Keep application code and public assets owned by root. Generate assets and
-install dependencies at build time. Make sure existing storage volumes allow
-writes by UID 33. Both services support `cap_drop: [ALL]` and
-`security_opt: ["no-new-privileges:true"]` on Docker Engine.
-
-Build both targets. Run them as Compose services named `app` and `web` on a
-shared network. Keep FastCGI internal. Publish only the web port on loopback,
-for example `127.0.0.1:8080:80`. In production, configure the public proxy
-to overwrite `X-Forwarded-Proto` with the actual request scheme.
-
-- Mount only public uploads at `/srv/suitemod-public-storage` in `web`, read-only.
-  Nginx serves that directory under `/storage/` and blocks symlinks there.
-- The PHP image accepts individual uploads up to 5 MiB. The Nginx and PHP
-  request limits are 8 MiB total, including form fields and multipart overhead.
-  If you raise the limits, check the application and public proxy as well.
-- PHP-FPM starts workers on demand. Set `PHP_FPM_MAX_CHILDREN` on `app` to
-  adjust the default limit of six. Size it against measured memory use.
-- Set `PHP_OPCACHE_VALIDATE_TIMESTAMPS=1` when mounting editable PHP sources.
-  Production images default to `0` and should be replaced on code changes.
-
-Application bundles own database setup, persistent storage, migrations and
-administrator creation. See [installation and optional HTTPS](deploy/README.md)
-for the bundle layout, retry behavior and certificate renewal.
+- [Build matching PHP-FPM and Nginx images](docs/web.md) for an application.
+- [Install an application with Compose](deploy/README.md) and configure optional HTTPS.
 
 ## Verify a checkout
 
