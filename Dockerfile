@@ -1,6 +1,6 @@
 FROM composer/composer:2.11.4-bin@sha256:d3e0428ae2845c9a97ffc106720a3eacd8316729f976b760b29c226a84fce6af AS composer
 
-FROM php:8.6.0-cli-trixie@sha256:9bc69093cdff73d2dcf12bc34f4c308b8496a27dc3e6a4d0c332877289c6bf13 AS development
+FROM php:8.6.1-cli-trixie@sha256:a0db6ef9e38b73a8f87ea30c1797bbb7425f4213488c98d43a25d989916b0a50 AS development
 RUN --mount=type=bind,source=install-extensions.sh,target=/tmp/install-extensions.sh \
     sh /tmp/install-extensions.sh git libonig-dev unzip zip \
     && docker-php-ext-install -j4 mbstring
@@ -11,7 +11,7 @@ LABEL org.opencontainers.image.title="Suitemod PHP development" \
       org.opencontainers.image.source="https://github.com/opensuitemod/suitemod-php-runtime" \
       org.opencontainers.image.licenses="MIT"
 
-FROM php:8.6.0-fpm-trixie@sha256:df9ead21fc3a43c80587a5461db3b859b0f6e3effe5da33a22fc762d5d8a4364 AS fpm-extensions
+FROM php:8.6.1-fpm-trixie@sha256:cc26e15a96c62e9851b836c8f4ebf275092f6c0ae7205b0b768dbb281396b7e7 AS fpm-extensions
 RUN --mount=type=bind,source=install-extensions.sh,target=/tmp/install-extensions.sh \
     sh /tmp/install-extensions.sh libonig-dev \
     && docker-php-ext-install -j4 mbstring
